@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hanon Studio · Interactive Smart Piano Practice &amp; 12-Key Transposer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%23fbbf24' font-family='Arial,sans-serif' font-weight='800' font-size='34'%3E%E2%99%AB%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="Practice Hanon piano exercises online with real-time Web Audio piano sound, adjustable BPM metronome, 12-key transposition, and fingering guide." />
+  <meta name="keywords" content="하농 피아노, 피아노 연습, 조옮김, 메트로놈, Hanon piano online, piano finger exercise, ハノン ピアノ, 哈農 鋼琴" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .piano-hero {
+      background: radial-gradient(circle at 15% 20%, rgba(251, 191, 36, 0.16), transparent 40%),
+                  radial-gradient(circle at 85% 15%, rgba(99, 102, 241, 0.22), transparent 42%),
+                  linear-gradient(135deg, #090d16 0%, #111827 55%, #1e293b 100%);
+    }
+    .white-key {
+      transition: background-color 0.08s ease, transform 0.08s ease;
+    }
+    .white-key.active-target {
+      background: linear-gradient(180deg, #fef3c7 0%, #fbbf24 100%) !important;
+      border-color: #d97706 !important;
+    }
+    .white-key.active-user {
+      background: linear-gradient(180deg, #e0e7ff 0%, #818cf8 100%) !important;
+    }
+    .black-key {
+      transition: background-color 0.08s ease, transform 0.08s ease;
+    }
+    .black-key.active-target {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%) !important;
+    }
+    .black-key.active-user {
+      background: linear-gradient(180deg, #6366f1 0%, #4338ca 100%) !important;
+    }
+    .white-key.active-correct {
+      background: linear-gradient(180deg, #d1fae5 0%, #34d399 100%) !important;
+      border-color: #059669 !important;
+    }
+    .black-key.active-correct {
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%) !important;
+    }
+    .white-key.active-wrong {
+      background: linear-gradient(180deg, #ffe4e6 0%, #fb7185 100%) !important;
+      border-color: #e11d48 !important;
+    }
+    .black-key.active-wrong {
+      background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%) !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+  <div class="piano-hero text-white pb-16">
+    <header class="border-b border-white/10">
+      <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-extrabold text-xl shadow-lg shadow-amber-500/20">
+            ♫
+          </div>
+          <div>
+            <div id="appTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-white">Hanon Studio</div>
+            <p id="appSubtitle" class="text-[11px] font-medium text-amber-300">스마트 피아노 테크닉 · 12키 조옮김 · 메트로놈</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/10" role="group" aria-label="Language switcher">
+            <button type="button" data-lang="ko" class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm">한국어</button>
+            <button type="button" data-lang="en" class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-300 hover:text-white">EN</button>
+            <button type="button" data-lang="ja" class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-300 hover:text-white">日本語</button>
+            <button type="button" data-lang="zh" class="lang-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-300 hover:text-white">繁體</button>
+          </div>
+          <button id="privacyBtn" type="button" class="px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 rounded-xl border border-white/10 transition">
+            안내
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-5xl mx-auto px-4 pt-6 pb-3 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold mb-2" data-i18n="heroBadge">
+          1873 퍼블릭 도메인 악보 · 브라우저 신디사이저
+        </span>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white" data-i18n="mainHeading">하농 스마트 피아노 연습기</h1>
+      </div>
+      <div class="text-xs text-slate-300" data-i18n="kbdHint">PC 키보드(A~K) 또는 화면 건반을 눌러 바로 연주해 보세요</div>
+    </div>
+  </div>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 -mt-12 pb-10 space-y-5">
+    <section class="bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-900/5 p-5 sm:p-6 space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200">
+          <label for="exerciseSelect" class="block text-[11px] font-bold text-slate-500 uppercase mb-1" data-i18n="exLabel">하농 연습 번호</label>
+          <select id="exerciseSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800">
+            <option value="0">Hanon No. 1 (1-2-3-4-5)</option>
+            <option value="1">Hanon No. 2 (1-2-5-4-3)</option>
+            <option value="2">Hanon No. 3 (1-2-5-4-3-4)</option>
+            <option value="3">Hanon No. 4 (1-2-1-2-5)</option>
+            <option value="4">Hanon No. 5 (1-5-4-5-3)</option>
+          </select>
+        </div>
+
+        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200">
+          <label for="keySelect" class="block text-[11px] font-bold text-slate-500 uppercase mb-1" data-i18n="keyLabel">12키 조옮김 (Key)</label>
+          <select id="keySelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800">
+            <option value="0">C Major (원곡)</option>
+            <option value="1">C# / Db Major</option>
+            <option value="2">D Major</option>
+            <option value="3">Eb Major</option>
+            <option value="4">E Major</option>
+            <option value="5">F Major</option>
+            <option value="6">F# / Gb Major</option>
+            <option value="7">G Major</option>
+            <option value="8">Ab Major</option>
+            <option value="9">A Major</option>
+            <option value="10">Bb Major</option>
+            <option value="11">B Major</option>
+          </select>
+        </div>
+
+        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200">
+          <div class="flex items-center justify-between mb-1">
+            <label for="bpmRange" class="text-[11px] font-bold text-slate-500 uppercase" data-i18n="bpmLabel">템포 (BPM)</label>
+            <span id="bpmVal" class="text-xs font-extrabold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">80 BPM</span>
+          </div>
+          <input id="bpmRange" type="range" min="40" max="160" step="4" value="80" class="w-full accent-indigo-600 mt-2 cursor-pointer" />
+        </div>
+
+        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 flex items-center justify-between gap-2">
+          <button id="playBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm transition">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            <span id="playBtnText" data-i18n="playText">재생</span>
+          </button>
+          <button id="stopBtn" type="button" class="px-3 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-bold transition" title="Stop">
+            <i data-lucide="square" class="w-4 h-4"></i>
+          </button>
+          <button id="metroBtn" type="button" class="px-3 py-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 text-xs font-extrabold transition" title="Metronome">
+            🔔 ON
+          </button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-500 uppercase" data-i18n="scoreTitle">실시간 악보 &amp; 손가락 번호</span>
+            <span id="activeNoteBadge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">C4 · 1번 손가락</span>
+            <button id="practiceModeBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-emerald-400 text-xs font-bold text-slate-700 transition" data-i18n="practiceOff">🎯 따라 치기 OFF</button>
+            <span id="scoreStatsBadge" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-white p-0.5 border border-slate-200" role="group" aria-label="Hand mode">
+              <button type="button" data-hand="rh" class="hand-btn px-2.5 py-1 text-xs font-bold rounded-lg bg-slate-900 text-white" data-i18n="handRh">오른손</button>
+              <button type="button" data-hand="lh" class="hand-btn px-2.5 py-1 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900" data-i18n="handLh">왼손</button>
+              <button type="button" data-hand="both" class="hand-btn px-2.5 py-1 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900" data-i18n="handBoth">양손</button>
+            </div>
+            <div id="exGoalText" class="text-xs font-medium text-slate-500 hidden sm:block">4·5번 약지·새끼손가락 독립성 훈련</div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto bg-white rounded-xl border border-slate-200 p-3">
+          <svg id="staffSvg" viewBox="0 0 760 165" class="w-full h-auto select-none" aria-label="Musical Staff"></svg>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span class="font-bold uppercase" data-i18n="kbdTitle">가상 피아노 건반 (C4 ~ E5)</span>
+          <span class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> <span data-i18n="legendTarget">연습 가이드 음</span></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-indigo-500 inline-block"></span> <span data-i18n="legendUser">내 터치</span></span>
+          </span>
+        </div>
+
+        <div id="pianoWrap" class="relative w-full h-36 sm:h-44 bg-slate-900 rounded-2xl p-2.5 shadow-inner select-none overflow-hidden">
+          <div id="whiteKeysRow" class="relative flex h-full gap-1"></div>
+          <div id="blackKeysLayer" class="pointer-events-none absolute inset-x-2.5 top-2.5 h-[60%]"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+      <h2 class="text-base font-extrabold text-slate-900" data-i18n="guideTitle">하농 스마트 연습 가이드</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-600 leading-relaxed">
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+          <div class="font-bold text-slate-800 mb-1" data-i18n="g1Title">1. 느린 템포(60 BPM)부터 시작</div>
+          <p data-i18n="g1Desc">메트로놈을 켜고 각 손가락 번호(1~5)에 맞춰 고른 음량으로 누른 뒤, 익숙해지면 8~12 BPM씩 올려보세요.</p>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+          <div class="font-bold text-slate-800 mb-1" data-i18n="g2Title">2. 12키 조옮김으로 흑건 훈련</div>
+          <p data-i18n="g2Desc">C Major가 익숙해지면 F#, Bb, E Major 등으로 조옮김해 검은 건반 위에서도 손 모양이 무너지지 않게 연습하세요.</p>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+          <div class="font-bold text-slate-800 mb-1" data-i18n="g3Title">3. 100% 브라우저 무료 연습</div>
+          <p data-i18n="g3Desc">퍼블릭 도메인(1873년 하농 교본) 패턴과 Web Audio 신디사이저로 별도 앱 설치 없이 바로 연습할 수 있습니다.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 mt-auto">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+      <div>© 2026 Hanon Studio · <span data-i18n="footerTag">Public Domain Piano Technique Trainer</span></div>
+      <div class="flex gap-4">
+        <button type="button" data-policy="about" class="policy-btn hover:text-indigo-600" data-i18n="footAbout">서비스 소개</button>
+        <button type="button" data-policy="privacy" class="policy-btn hover:text-indigo-600" data-i18n="footPrivacy">개인정보처리방침</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="infoModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between">
+        <h3 id="modalHeading" class="text-base font-bold text-slate-900">Hanon Studio 안내</h3>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-700 p-1">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p id="modalBody" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="pt-2 flex justify-end">
+        <button id="closeModalOkBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold" data-i18n="modalClose">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const EXERCISES = [
+      {
+        goalKo: '4·5번 약지·새끼손가락 독립성 훈련',
+        goalEn: 'Builds 4th & 5th finger independence',
+        notes: [0, 4, 5, 7, 9, 7, 5, 4,  2, 5, 7, 9, 11, 9, 7, 5],
+        fingers: [1, 2, 3, 4, 5, 4, 3, 2,  1, 2, 3, 4, 5, 4, 3, 2],
+        lhFingers: [5, 4, 3, 2, 1, 2, 3, 4,  5, 4, 3, 2, 1, 2, 3, 4]
+      },
+      {
+        goalKo: '3·4·5번 손가락 유연성 및 도약 훈련',
+        goalEn: 'Strengthens fingers 3, 4, and 5 with skip intervals',
+        notes: [0, 4, 9, 7, 5, 7, 5, 4,  2, 5, 11, 9, 7, 9, 7, 5],
+        fingers: [1, 2, 5, 4, 3, 4, 3, 2,  1, 2, 5, 4, 3, 4, 3, 2],
+        lhFingers: [5, 3, 1, 2, 3, 2, 3, 4,  5, 3, 1, 2, 3, 2, 3, 4]
+      },
+      {
+        goalKo: '3·4번 손가락 교차 컨트롤 집중 훈련',
+        goalEn: 'Focuses on 3rd & 4th finger control',
+        notes: [0, 4, 9, 7, 5, 7, 9, 7,  2, 5, 11, 9, 7, 9, 11, 9],
+        fingers: [1, 2, 5, 4, 3, 4, 5, 4,  1, 2, 5, 4, 3, 4, 5, 4],
+        lhFingers: [5, 3, 1, 2, 3, 2, 1, 2,  5, 3, 1, 2, 3, 2, 1, 2]
+      },
+      {
+        goalKo: '1·2번 엄지·검지 안정 및 5번 확장',
+        goalEn: 'Thumb-index agility and 5th finger extension',
+        notes: [0, 2, 0, 2, 9, 7, 5, 4,  2, 4, 2, 4, 11, 9, 7, 5],
+        fingers: [1, 2, 1, 2, 5, 4, 3, 2,  1, 2, 1, 2, 5, 4, 3, 2],
+        lhFingers: [5, 4, 5, 4, 1, 2, 3, 4,  5, 4, 5, 4, 1, 2, 3, 4]
+      },
+      {
+        goalKo: '손목 힘 빼고 5번→4번→3번 순차 타건',
+        goalEn: 'Relaxed wrist with 5-4-3 finger alternation',
+        notes: [0, 9, 7, 9, 5, 7, 4, 5,  2, 11, 9, 11, 7, 9, 5, 7],
+        fingers: [1, 5, 4, 5, 3, 4, 2, 3,  1, 5, 4, 5, 3, 4, 2, 3],
+        lhFingers: [5, 1, 2, 1, 3, 2, 4, 3,  5, 1, 2, 1, 3, 2, 4, 3]
+      }
+    ];
+
+    const I18N = {
+      ko: {
+        appTitle: 'Hanon Studio',
+        appSubtitle: '스마트 피아노 테크닉 · 12키 조옮김 · 메트로놈',
+        privacyBtn: '안내',
+        heroBadge: '1873 퍼블릭 도메인 악보 · 브라우저 신디사이저',
+        mainHeading: '하농 스마트 피아노 연습기',
+        kbdHint: 'PC 키보드(A~K) 또는 화면 건반을 눌러 바로 연주해 보세요',
+        exLabel: '하농 연습 번호',
+        keyLabel: '12키 조옮김 (Key)',
+        bpmLabel: '템포 (BPM)',
+        playText: '재생',
+        pauseText: '일시정지',
+        scoreTitle: '실시간 악보 & 손가락 번호',
+        kbdTitle: '가상 피아노 건반 (C4 ~ E5)',
+        legendTarget: '연습 가이드 음',
+        legendUser: '내 터치',
+        guideTitle: '하농 스마트 연습 가이드',
+        g1Title: '1. 느린 템포(60 BPM)부터 시작',
+        g1Desc: '메트로놈을 켜고 각 손가락 번호(1~5)에 맞춰 고른 음량으로 누른 뒤, 익숙해지면 8~12 BPM씩 올려보세요.',
+        g2Title: '2. 12키 조옮김으로 흑건 훈련',
+        g2Desc: 'C Major가 익숙해지면 F#, Bb, E Major 등으로 조옮김해 검은 건반 위에서도 손 모양이 무너지지 않게 연습하세요.',
+        g3Title: '3. 100% 브라우저 무료 연습',
+        g3Desc: '퍼블릭 도메인(1873년 하농 교본) 패턴과 Web Audio 신디사이저로 별도 앱 설치 없이 바로 연습할 수 있습니다.',
+        footerTag: '퍼블릭 도메인 피아노 테크닉 트레이너',
+        footAbout: '서비스 소개',
+        footPrivacy: '개인정보처리방침',
+        modalClose: '확인',
+        handRh: '오른손',
+        handLh: '왼손',
+        handBoth: '양손',
+        practiceOff: '🎯 따라 치기 OFF',
+        practiceOn: '🎯 따라 치기 ON',
+        accWord: '정확도',
+        doneMsg: '완주!',
+        fingerWord: '번 손가락',
+        aboutBody: 'Hanon Studio는 1873년 퍼블릭 도메인 하농 교본 패턴을 바탕으로 12키 조옮김, 메트로놈, 가상 건반 연습을 제공하는 무료 웹 앱입니다.',
+        privacyBody: '본 사이트는 사용자의 연주 데이터나 개인정보를 서버로 수집·전송하지 않으며 모든 오디오 합성은 브라우저 내에서 로컬로 실행됩니다.'
+      },
+      en: {
+        appTitle: 'Hanon Studio',
+        appSubtitle: 'Smart Piano Technique · 12-Key Transposer · Metronome',
+        privacyBtn: 'Info',
+        heroBadge: '1873 Public Domain Patterns · Web Audio Synth',
+        mainHeading: 'Interactive Hanon Piano Trainer',
+        kbdHint: 'Use PC keys (A–K) or tap the piano keys below to play',
+        exLabel: 'Exercise',
+        keyLabel: '12-Key Transpose',
+        bpmLabel: 'Tempo (BPM)',
+        playText: 'Play',
+        pauseText: 'Pause',
+        scoreTitle: 'Live Staff & Fingering',
+        kbdTitle: 'Virtual Keyboard (C4 – E5)',
+        legendTarget: 'Guide Note',
+        legendUser: 'Your Touch',
+        guideTitle: 'Smart Practice Guide',
+        g1Title: '1. Start Slow at 60 BPM',
+        g1Desc: 'Keep the metronome on and play evenly with the displayed finger numbers (1–5) before increasing tempo.',
+        g2Title: '2. Master All 12 Keys',
+        g2Desc: 'Switch keys to F#, Bb, or E Major to build confidence across black keys without changing finger patterns.',
+        g3Title: '3. Zero-Install Browser Synth',
+        g3Desc: 'Runs 100% locally using public-domain Hanon patterns and the Web Audio API.',
+        footerTag: 'Public Domain Piano Technique Trainer',
+        footAbout: 'About',
+        footPrivacy: 'Privacy Policy',
+        modalClose: 'Got it',
+        handRh: 'RH',
+        handLh: 'LH',
+        handBoth: 'Both',
+        practiceOff: '🎯 Check Mode OFF',
+        practiceOn: '🎯 Check Mode ON',
+        accWord: 'Accuracy',
+        doneMsg: 'Complete!',
+        fingerWord: 'Finger',
+        aboutBody: 'Hanon Studio is a free browser-based piano technique trainer with 12-key transposition, metronome, and interactive keyboard.',
+        privacyBody: 'No audio or personal data is collected or sent to any server. All synthesis runs locally in your browser.'
+      },
+      ja: {
+        appTitle: 'Hanon Studio',
+        appSubtitle: 'スマートピアノ練習・12キー移調・メトロノーム',
+        privacyBtn: '案内',
+        heroBadge: 'パブリックドメイン楽譜・Web Audio音源',
+        mainHeading: 'ハノン・スマートピアノ練習機',
+        kbdHint: 'PCキーボード(A〜K)または画面の鍵盤をタップして演奏できます',
+        exLabel: 'ハノン番号',
+        keyLabel: '12キー移調',
+        bpmLabel: 'テンポ (BPM)',
+        playText: '再生',
+        pauseText: '一時停止',
+        scoreTitle: 'リアルタイム楽譜＆指番号',
+        kbdTitle: 'バーチャル鍵盤 (C4 〜 E5)',
+        legendTarget: 'ガイド音',
+        legendUser: 'タッチ',
+        guideTitle: 'ハノン練習ガイド',
+        g1Title: '1. ゆっくり(60 BPM)から開始',
+        g1Desc: 'メトロノームに合わせて指番号(1〜5)通りに均一なタッチで練習し、慣れてからテンポを上げましょう。',
+        g2Title: '2. 12キー移調で黒鍵トレーニング',
+        g2Desc: 'ハ長調に慣れたらF#やBbなどに移調して、黒鍵を含むポジション感覚を養えます。',
+        g3Title: '3. ブラウザ完結で無料',
+        g3Desc: 'アプリ不要で、Web Audioシンセサイザーによりいつでも練習できます。',
+        footerTag: 'Public Domain Piano Technique Trainer',
+        footAbout: '概要',
+        footPrivacy: 'プライバシー',
+        modalClose: '閉じる',
+        handRh: '右手',
+        handLh: '左手',
+        handBoth: '両手',
+        practiceOff: '🎯 判定モード OFF',
+        practiceOn: '🎯 判定モード ON',
+        accWord: '正確度',
+        doneMsg: 'クリア!',
+        fingerWord: '番指',
+        aboutBody: 'Hanon Studioはパブリックドメインのハノン教本をベースにした無料のブラウザピアノ練習ツールです。',
+        privacyBody: '演奏データや個人情報は外部サーバーへ送信されません。'
+      },
+      zh: {
+        appTitle: 'Hanon Studio',
+        appSubtitle: '智慧鋼琴練習・12調移調・節拍器',
+        privacyBtn: '說明',
+        heroBadge: '公有領域教材・瀏覽器即時音源',
+        mainHeading: '哈農智慧鋼琴練習器',
+        kbdHint: '可使用電腦鍵盤 (A–K) 或直接點擊下方琴鍵彈奏',
+        exLabel: '哈農練習曲',
+        keyLabel: '12調移調 (Key)',
+        bpmLabel: '速度 (BPM)',
+        playText: '播放',
+        pauseText: '暫停',
+        scoreTitle: '即時樂譜與指法編號',
+        kbdTitle: '虛擬鋼琴鍵盤 (C4 – E5)',
+        legendTarget: '練習提示音',
+        legendUser: '我的觸鍵',
+        guideTitle: '哈農練習指南',
+        g1Title: '1. 從慢速 (60 BPM) 開始',
+        g1Desc: '開啟節拍器並依指法編號 (1–5) 均勻觸鍵，熟練後再逐步提高速度。',
+        g2Title: '2. 12調移調強化黑鍵手感',
+        g2Desc: '熟悉 C 大調後可切換至 F#、Bb 等調性，訓練黑鍵指型穩定度。',
+        g3Title: '3. 免安裝免費線上練習',
+        g3Desc: '採用 1873 年公有領域哈農教材與 Web Audio 合成器，開啟網頁即可練習。',
+        footerTag: 'Public Domain Piano Technique Trainer',
+        footAbout: '關於',
+        footPrivacy: '隱私權政策',
+        modalClose: '確定',
+        handRh: '右手',
+        handLh: '左手',
+        handBoth: '雙手',
+        practiceOff: '🎯 跟彈評分 OFF',
+        practiceOn: '🎯 跟彈評分 ON',
+        accWord: '準確率',
+        doneMsg: '完成!',
+        fingerWord: '號指',
+        aboutBody: 'Hanon Studio 是基於公有領域哈農教材打造的免費線上鋼琴指法與移調練習工具。',
+        privacyBody: '本網站不會收集或上傳任何彈奏資料，所有聲音皆於瀏覽器本地即時合成。'
+      }
+    };
+
+    let currentLang = 'ko';
+    let handMode = 'rh';
+    let practiceMode = false;
+    let wrongFlash = false;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let currentExIdx = 0;
+    let transpose = 0;
+    let bpm = 80;
+    let stepIdx = 0;
+    let isPlaying = false;
+    let metroOn = true;
+    let timerId = null;
+    let audioCtx = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ko[key] || key;
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function midiToLabel(midi) {
+      const oct = Math.floor(midi / 12) - 1;
+      return `${NOTE_NAMES[midi % 12]}${oct}`;
+    }
+
+    function playPianoTone(midi, duration = 0.35) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const freq = midiToFreq(midi);
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.28, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + duration + 0.02);
+      osc2.stop(now + duration + 0.02);
+    }
+
+    function playMetronomeClick(accent = false) {
+      if (!metroOn) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(accent ? 1200 : 880, now);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    const WHITE_MIDIS = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77];
+    const BLACK_SPECS = [
+      { midi: 61, leftPct: 6.2 },
+      { midi: 63, leftPct: 15.3 },
+      { midi: 66, leftPct: 33.5 },
+      { midi: 68, leftPct: 42.6 },
+      { midi: 70, leftPct: 51.7 },
+      { midi: 73, leftPct: 69.9 },
+      { midi: 75, leftPct: 79.0 }
+    ];
+
+    function buildKeyboard() {
+      const whiteRow = $('whiteKeysRow');
+      const blackLayer = $('blackKeysLayer');
+      whiteRow.innerHTML = '';
+      blackLayer.innerHTML = '';
+
+      WHITE_MIDIS.forEach((midi) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset['midi'] = String(midi);
+        btn.className = 'white-key flex-1 h-full bg-white rounded-b-xl border border-slate-300 shadow-sm flex flex-col justify-end items-center pb-2.5 text-[11px] font-bold text-slate-500 hover:bg-slate-50';
+        btn.innerHTML = `<span>${midiToLabel(midi)}</span>`;
+        btn.addEventListener('mousedown', () => triggerUserKey(midi, btn));
+        btn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          triggerUserKey(midi, btn);
+        });
+        whiteRow.appendChild(btn);
+      });
+
+      BLACK_SPECS.forEach((spec) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset['midi'] = String(spec.midi);
+        btn.style.left = `${spec.leftPct}%`;
+        btn.style.width = '5.6%';
+        btn.className = 'black-key pointer-events-auto absolute top-0 h-full bg-slate-900 rounded-b-lg border border-slate-700 shadow-md flex flex-col justify-end items-center pb-2 text-[9px] font-bold text-slate-300';
+        btn.textContent = NOTE_NAMES[spec.midi % 12];
+        btn.addEventListener('mousedown', () => triggerUserKey(spec.midi, btn));
+        btn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          triggerUserKey(spec.midi, btn);
+        });
+        blackLayer.appendChild(btn);
+      });
+    }
+
+    function updateStatsBadge() {
+      const badge = $('scoreStatsBadge');
+      if (!practiceMode) {
+        badge.classList.add('hidden');
+        return;
+      }
+      badge.classList.remove('hidden');
+      const total = correctCount + wrongCount;
+      const acc = total > 0 ? Math.round((correctCount / total) * 100) : 100;
+      badge.textContent = `${t('accWord')} ${acc}% · ${stepIdx}/${EXERCISES[currentExIdx].notes.length}`;
+    }
+
+    function triggerUserKey(midi, el) {
+      playPianoTone(midi, 0.42);
+      if (!practiceMode) {
+        if (el) {
+          el.classList.add('active-user');
+          setTimeout(() => el.classList.remove('active-user'), 180);
+        }
+        return;
+      }
+      const targetMidi = getStepMidi(stepIdx);
+      if (midi === targetMidi) {
+        wrongFlash = false;
+        correctCount++;
+        if (el) {
+          el.classList.add('active-correct');
+          setTimeout(() => el.classList.remove('active-correct'), 220);
+        }
+        const totalNotes = EXERCISES[currentExIdx].notes.length;
+        if (stepIdx + 1 >= totalNotes) {
+          const total = correctCount + wrongCount;
+          const acc = total > 0 ? Math.round((correctCount / total) * 100) : 100;
+          stepIdx = 0;
+          renderStaffAndHighlight();
+          $('scoreStatsBadge').textContent = `${t('doneMsg')} ${t('accWord')} ${acc}%`;
+          correctCount = 0;
+          wrongCount = 0;
+        } else {
+          stepIdx++;
+          renderStaffAndHighlight();
+          updateStatsBadge();
+        }
+      } else {
+        wrongCount++;
+        wrongFlash = true;
+        if (el) {
+          el.classList.add('active-wrong');
+          setTimeout(() => el.classList.remove('active-wrong'), 280);
+        }
+        renderStaffAndHighlight();
+        updateStatsBadge();
+        setTimeout(() => {
+          wrongFlash = false;
+          renderStaffAndHighlight();
+        }, 280);
+      }
+    }
+
+    function getStepMidi(idx) {
+      const ex = EXERCISES[currentExIdx];
+      let m = 60 + ex.notes[idx] + transpose;
+      while (m > 77) m -= 12;
+      return m;
+    }
+
+    function renderStaffAndHighlight() {
+      const svg = $('staffSvg');
+      const ex = EXERCISES[currentExIdx];
+      const staffLines = [45, 57, 69, 81, 93];
+      let html = '';
+
+      staffLines.forEach((y) => {
+        html += `<line x1="20" y1="${y}" x2="740" y2="${y}" stroke="#cbd5e1" stroke-width="1.5" />`;
+      });
+      html += `<line x1="20" y1="45" x2="20" y2="93" stroke="#334155" stroke-width="2.5" />`;
+      html += `<line x1="395" y1="45" x2="395" y2="93" stroke="#94a3b8" stroke-width="1.5" />`;
+      html += `<line x1="740" y1="45" x2="740" y2="93" stroke="#334155" stroke-width="3" />`;
+      html += `<text x="28" y="84" font-size="34" fill="#334155" font-family="serif">𝄞</text>`;
+
+      const semitoneToDiatonic = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+      ex.notes.forEach((_, i) => {
+        const midi = getStepMidi(i);
+        const oct = Math.floor(midi / 12) - 5;
+        const diat = oct * 7 + semitoneToDiatonic[midi % 12];
+        const y = 105 - diat * 6;
+        const x = 82 + i * 41 + (i >= 8 ? 14 : 0);
+        const active = i === stepIdx;
+        const completed = practiceMode && i < stepIdx;
+        const fill = active ? (wrongFlash ? '#e11d48' : '#f59e0b') : (completed ? '#10b981' : '#0f172a');
+        const isSharp = NOTE_NAMES[midi % 12].length > 1;
+
+        if (midi <= 61) {
+          html += `<line x1="${x - 11}" y1="105" x2="${x + 11}" y2="105" stroke="#64748b" stroke-width="1.5" />`;
+        }
+        if (isSharp) {
+          const acc = NOTE_NAMES[midi % 12].includes('#') ? '♯' : '♭';
+          html += `<text x="${x - 16}" y="${y + 4}" font-size="13" fill="${fill}" font-weight="700">${acc}</text>`;
+        }
+        html += `<ellipse cx="${x}" cy="${y}" rx="7.5" ry="5.5" transform="rotate(-18 ${x} ${y})" fill="${fill}" />`;
+        html += `<line x1="${x + 6.5}" y1="${y}" x2="${x + 6.5}" y2="${y - 28}" stroke="${fill}" stroke-width="1.8" />`;
+        const rhF = ex.fingers[i];
+        const lhF = ex.lhFingers[i];
+        const fLabel = handMode === 'rh' ? `${rhF}` : (handMode === 'lh' ? `${lhF}` : `${rhF}/${lhF}`);
+        html += `<text x="${x}" y="142" text-anchor="middle" font-size="11" font-weight="800" fill="${active ? (wrongFlash ? '#e11d48' : '#d97706') : (completed ? '#059669' : '#64748b')}">${fLabel}</text>`;
+      });
+
+      svg.innerHTML = html;
+
+      const targetMidi = getStepMidi(stepIdx);
+      document.querySelectorAll('[data-midi]').forEach((k) => {
+        k.classList.toggle('active-target', Number(k.dataset['midi']) === targetMidi);
+      });
+
+      const rhF = ex.fingers[stepIdx];
+      const lhF = ex.lhFingers[stepIdx];
+      if (handMode === 'both') {
+        $('activeNoteBadge').textContent = `${midiToLabel(targetMidi)} · RH ${rhF} / LH ${lhF}`;
+      } else {
+        const fingerNum = handMode === 'lh' ? lhF : rhF;
+        $('activeNoteBadge').textContent = currentLang === 'en'
+          ? `${midiToLabel(targetMidi)} · ${t('fingerWord')} ${fingerNum}`
+          : `${midiToLabel(targetMidi)} · ${fingerNum}${t('fingerWord')}`;
+      }
+      $('exGoalText').textContent = currentLang === 'ko' ? ex.goalKo : ex.goalEn;
+    }
+
+    function stepForward() {
+      const midi = getStepMidi(stepIdx);
+      const dur = (60 / bpm) * 0.85;
+      if (handMode === 'rh') {
+        playPianoTone(midi, dur);
+      } else if (handMode === 'lh') {
+        playPianoTone(midi - 12, dur);
+      } else {
+        playPianoTone(midi, dur);
+        playPianoTone(midi - 12, dur);
+      }
+      if (stepIdx % 4 === 0) playMetronomeClick(stepIdx % 8 === 0);
+      renderStaffAndHighlight();
+      stepIdx = (stepIdx + 1) % EXERCISES[currentExIdx].notes.length;
+    }
+
+    function startPlay() {
+      if (isPlaying) return;
+      ensureAudio();
+      isPlaying = true;
+      $('playBtnText').textContent = t('pauseText');
+      stepForward();
+      clearInterval(timerId);
+      timerId = setInterval(stepForward, (60 / bpm) * 500);
+    }
+
+    function pausePlay() {
+      isPlaying = false;
+      clearInterval(timerId);
+      timerId = null;
+      $('playBtnText').textContent = t('playText');
+    }
+
+    function stopPlay() {
+      pausePlay();
+      stepIdx = 0;
+      $('practiceModeBtn').textContent = practiceMode ? t('practiceOn') : t('practiceOff');
+      updateStatsBadge();
+      renderStaffAndHighlight();
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : lang;
+      $('appTitle').textContent = t('appTitle');
+      $('appSubtitle').textContent = t('appSubtitle');
+      $('privacyBtn').textContent = t('privacyBtn');
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+      $('playBtnText').textContent = isPlaying ? t('pauseText') : t('playText');
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        const active = btn.dataset.lang === lang;
+        btn.className = active
+          ? 'lang-btn px-2.5 py-1 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm'
+          : 'lang-btn px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-300 hover:text-white';
+      });
+      renderStaffAndHighlight();
+    }
+
+    document.querySelectorAll('.hand-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handMode = btn.dataset['hand'];
+        document.querySelectorAll('.hand-btn').forEach((b) => {
+          const active = b.dataset['hand'] === handMode;
+          b.className = active
+            ? 'hand-btn px-2.5 py-1 text-xs font-bold rounded-lg bg-slate-900 text-white'
+            : 'hand-btn px-2.5 py-1 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900';
+        });
+        renderStaffAndHighlight();
+      });
+    });
+    $('playBtn').addEventListener('click', () => (isPlaying ? pausePlay() : startPlay()));
+    $('stopBtn').addEventListener('click', stopPlay);
+
+    $('metroBtn').addEventListener('click', () => {
+      metroOn = !metroOn;
+      $('metroBtn').textContent = metroOn ? '🔔 ON' : '🔕 OFF';
+      $('metroBtn').className = metroOn
+        ? 'px-3 py-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 text-xs font-extrabold transition'
+        : 'px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-500 text-xs font-bold transition';
+    });
+
+    $('exerciseSelect').addEventListener('change', (e) => {
+      currentExIdx = parseInt(e.target.value, 10) || 0;
+      stepIdx = 0;
+      renderStaffAndHighlight();
+    });
+
+    $('keySelect').addEventListener('change', (e) => {
+      transpose = parseInt(e.target.value, 10) || 0;
+      renderStaffAndHighlight();
+    });
+
+    $('bpmRange').addEventListener('input', (e) => {
+      bpm = parseInt(e.target.value, 10) || 80;
+      $('bpmVal').textContent = `${bpm} BPM`;
+      if (isPlaying) {
+        clearInterval(timerId);
+        timerId = setInterval(stepForward, (60 / bpm) * 500);
+      }
+    });
+
+    const PC_KEYS = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72, o: 73, l: 74, p: 75, ';': 76 };
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      const midi = PC_KEYS[e.key.toLowerCase()];
+      if (!midi) return;
+      const keyEl = document.querySelector(`[data-midi="${midi}"]`);
+      if (keyEl) triggerUserKey(midi, keyEl);
+    });
+
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+    });
+
+    function openModal(kind) {
+      $('modalHeading').textContent = kind === 'about' ? t('footAbout') : t('footPrivacy');
+      $('modalBody').textContent = kind === 'about' ? t('aboutBody') : t('privacyBody');
+      $('infoModal').classList.remove('hidden');
+    }
+
+    $('privacyBtn').addEventListener('click', () => openModal('about'));
+    document.querySelectorAll('.policy-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openModal(btn.dataset.policy));
+    });
+    $('closeModalBtn').addEventListener('click', () => $('infoModal').classList.add('hidden'));
+    $('closeModalOkBtn').addEventListener('click', () => $('infoModal').classList.add('hidden'));
+
+    $('practiceModeBtn').addEventListener('click', () => {
+      practiceMode = !practiceMode;
+      if (practiceMode) {
+        pausePlay();
+        stepIdx = 0;
+        correctCount = 0;
+        wrongCount = 0;
+        wrongFlash = false;
+      }
+      $('practiceModeBtn').textContent = practiceMode ? t('practiceOn') : t('practiceOff');
+      $('practiceModeBtn').className = practiceMode
+        ? 'px-2.5 py-1 rounded-lg bg-emerald-600 border border-emerald-600 text-xs font-bold text-white shadow-xs transition'
+        : 'px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-emerald-400 text-xs font-bold text-slate-700 transition';
+      renderStaffAndHighlight();
+      updateStatsBadge();
+    });
+
+    try {
+      if (navigator.requestMIDIAccess) {
+        navigator.requestMIDIAccess().then((access) => {
+          for (const input of access.inputs.values()) {
+            input.onmidimessage = (msg) => {
+              const [status, note, velocity] = msg.data;
+              if ((status & 0xf0) === 0x90 && velocity > 0) {
+                const keyEl = document.querySelector(`[data-midi="${note}"]`);
+                triggerUserKey(note, keyEl);
+              }
+            };
+          }
+        }).catch(() => {});
+      }
+    } catch (e) {}
+
+    if (window.lucide) lucide.createIcons();
+    buildKeyboard();
+    applyLanguage('ko');
+  </script>
+</body>
+</html>
